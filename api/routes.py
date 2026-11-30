@@ -15306,29 +15306,20 @@ _LOGIN_PAGE_HTML = """<!doctype html>
 <title>{{BOT_NAME}} — {{LOGIN_TITLE}}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#1a1a2e;color:#e8e8f0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-  height:100vh;display:flex;align-items:center;justify-content:center}
-.card{background:#16213e;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:36px 32px;
-  width:320px;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.3)}
-.logo{width:48px;height:48px;border-radius:12px;background:linear-gradient(145deg,#e8a030,#e94560);
-  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;color:#fff;
-  margin:0 auto 12px;box-shadow:0 2px 12px rgba(233,69,96,.3)}
-h1{font-size:18px;font-weight:600;margin-bottom:4px}
-.sub{font-size:12px;color:#8888aa;margin-bottom:24px}
-input{width:100%;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.1);
-  background:rgba(255,255,255,.04);color:#e8e8f0;font-size:14px;outline:none;margin-bottom:14px;
-  transition:border-color .15s}
-input:focus{border-color:rgba(124,185,255,.5);box-shadow:0 0 0 3px rgba(124,185,255,.1)}
-button{width:100%;padding:10px;border-radius:10px;border:none;background:rgba(124,185,255,.15);
-  border:1px solid rgba(124,185,255,.3);color:#7cb9ff;font-size:14px;font-weight:600;cursor:pointer;
-  transition:all .15s}
-button:hover{background:rgba(124,185,255,.25)}
-.oidc-login{display:block;margin-top:10px;padding:10px;border-radius:10px;text-decoration:none;
-  background:rgba(255,255,255,.04);border:1px solid rgba(111,214,164,.35);color:#6fd6a4;
-  font-size:14px;font-weight:600;cursor:pointer;transition:all .15s}
-.oidc-login:hover{background:rgba(111,214,164,.12)}
-.passkey-login{margin-top:10px;background:rgba(255,255,255,.04);border-color:rgba(232,160,48,.35);color:#e8a030}
-.err{color:#e94560;font-size:12px;margin-top:10px;display:none}
+:root{color-scheme:light;--page:#f1f1f3;--card:#fff;--ink:#303138;--muted:#656670;--line:#dfdfe4;--action:#5858c8;--action-ink:white;--error:#ad293d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#141518;--card:#222328;--ink:#e3e3e8;--muted:#a2a3ae;--line:#454650;--action:#aaa8ff;--action-ink:#191a1e;--error:#ff9baa}}
+body{background:var(--page);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;min-height:100dvh;display:grid;place-items:center;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:32px;width:min(100%,360px);box-shadow:0 4px 18px rgba(20,20,32,.06)}
+.logo{width:32px;height:32px;border-radius:8px;background:var(--ink);color:var(--card);display:grid;place-items:center;font-weight:650;margin-bottom:16px}
+h1{font-size:20px;letter-spacing:-.025em;font-weight:600}.sub{color:var(--muted);margin:4px 0 20px}
+input,button,.oidc-login{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:7px;font:inherit}
+input{background:var(--card);color:var(--ink);margin-bottom:12px}
+button,.oidc-login{display:block;text-align:center;font-weight:550;cursor:pointer;text-decoration:none}
+button{background:var(--action);color:var(--action-ink);border-color:transparent}
+.oidc-login,.passkey-login{margin-top:8px;background:var(--card);color:var(--ink);border-color:var(--line)}
+:is(button,.oidc-login):hover{filter:brightness(.94)}
+:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.err{color:var(--error);font-size:12px;margin-top:10px;display:none}
 </style></head><body>
 <div class="card">
   <div class="logo">{{BOT_NAME_INITIAL}}</div>

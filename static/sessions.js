@@ -11356,7 +11356,7 @@ function renderSessionListFromCache(){
   }
   // Select mode toggle button (only when NOT in select mode)
   if(!_sessionSelectMode){
-    const toggleBtn=document.createElement('div');toggleBtn.className='session-select-toggle';
+    const toggleBtn=document.createElement('button');toggleBtn.type='button';toggleBtn.className='session-select-toggle';
     toggleBtn.textContent=t('session_select_mode');
     toggleBtn.onclick=(e)=>{e.stopPropagation();toggleSessionSelectMode();};
     list.appendChild(toggleBtn);
