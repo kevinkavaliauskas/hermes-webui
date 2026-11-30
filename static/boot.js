@@ -3150,6 +3150,16 @@ function _enterBelongsToFocusedControl(el){
 
 document.addEventListener('keydown',async e=>{
   if(_handleAttachChoiceKeydown(e))return;
+  // Cmd+Shift+O also works while writing in the composer. Use the same
+  // action as the sidebar button so empty sessions and drafts are reused.
+  if(e.metaKey&&e.shiftKey&&!e.ctrlKey&&!e.altKey&&(e.key==='O'||e.key==='o')){
+    if(e.defaultPrevented||e.isComposing) return;
+    e.preventDefault();
+    if(e.repeat||Array.from(document.querySelectorAll('[aria-modal="true"],dialog[open]')).some(el=>el.getClientRects().length)) return;
+    if(_currentPanel!=='chat') switchPanel('chat');
+    $('btnNewChat').click();
+    return;
+  }
   // Cmd/Ctrl+B toggles desktop sidebar collapse (VS Code convention).
   // Skip when typing in an input/textarea/contenteditable so text-edit
   // shortcuts (e.g. bold in some embedded editors) are never stolen.
@@ -3470,12 +3480,12 @@ if(window.visualViewport){
 
 // ── Appearance helpers (theme = light/dark/system, skin = palette/accent) ────
 const _THEMES=[
-  {name:'Light', value:'light', colors:['#FEFCF7','#FAF7F0','#B8860B']},
-  {name:'Dark', value:'dark', colors:['#0D0D1A','#141425','#FFD700']},
+  {name:'Light', value:'light', colors:['#fafafb','#f1f1f3','#5858c8']},
+  {name:'Dark', value:'dark', colors:['#191a1e','#141518','#aaa8ff']},
   {name:'System', value:'system', colors:['#FEFCF7','#0D0D1A','#B8860B']},
 ];
 const _SKINS=[
-  {name:'Default',  colors:['#FFD700','#FFBF00','#CD7F32']},
+  {name:'Default',  colors:['#5858c8','#aaa8ff','#f1f1f3']},
   {name:'Ares',     colors:['#FF4444','#CC3333','#992222']},
   {name:'Mono',     colors:['#CCCCCC','#999999','#666666']},
   {name:'Graphite', colors:['#FFFFFF','#D6D6D6','#242424']},

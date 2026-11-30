@@ -3,20 +3,20 @@ version: alpha
 name: Hermes Calm Console
 description: "A restrained agent control surface: conversational content first, tool traces as quiet metadata, minimal chrome."
 colors:
-  primary: "#EAE0D5"
-  secondary: "#C6AC8F"
-  tertiary: "#C6AC8F"
-  neutral: "#0A0908"
-  surface: "#22333B"
-  surfaceSubtle: "#11100E"
-  borderSubtle: "#3B4A50"
-  ink: "#0A0908"
+  primary: "#E3E3E8"
+  secondary: "#A2A3AE"
+  tertiary: "#AAA8FF"
+  neutral: "#191A1E"
+  surface: "#222328"
+  surfaceSubtle: "#141518"
+  borderSubtle: "#33343C"
+  ink: "#191A1E"
   success: "#86C08B"
   warning: "#E0B15D"
   error: "#F87171"
 typography:
   body-md:
-    fontFamily: "Georgia, Times New Roman, serif"
+    fontFamily: "-apple-system, BlinkMacSystemFont, Segoe UI, Inter, system-ui, sans-serif"
     fontSize: 15px
     fontWeight: 400
     lineHeight: 1.68
@@ -101,16 +101,14 @@ The desired direction is Linear/Vercel precision with a little Claude-style conv
 
 ## Colors
 
-- **Primary (#EAE0D5):** main text on dark surfaces. The warm parchment should feel readable and grounded, not like bright white terminal text.
-- **Secondary/Tertiary (#C6AC8F):** metadata and restrained accent. Use sparingly for active state, focus, user bubbles, and quiet emphasis.
-- **Neutral (#0A0908):** app background and ink. This gives the WebUI depth without returning to the previous navy/gold theme.
-- **Surface (#22333B):** panels, sidebar, and stronger interactive surfaces. It should carry the structure while the conversation remains primary.
-- **Light surfaces (#EAE0D5 / #F4EEE7):** light mode uses the palette's parchment as the field and a slightly lifted derived surface for panels.
+- **Default shell:** a neutral navigation layer (`#f1f1f3` / `#141518`) surrounds a subtly brighter content canvas (`#fafafb` / `#191a1e`). Use one fine border to separate surfaces.
+- **Hierarchy:** keep icons and metadata quieter than titles. Use neutral fills for selected navigation and reserve indigo for actions, links and focus. Named skins keep their own palettes.
+- **Responsive navigation:** wide screens can show rail labels; at intermediate widths use icons, then switch to the existing mobile navigation.
 - **Semantic colors:** success/warning/error/info are state colors only, not decorative palette choices.
 
 ## Typography
 
-Use Claude-like split typography: assistant prose gets an editorial serif stack (Georgia as the available substitute for Anthropic Serif), while user bubbles and functional UI stay in a crisp sans stack. This keeps the bot voice calmer and more readable without making controls feel bookish. Use monospace only for code, file paths, commands, tool names, and compact metadata. Avoid making whole cards feel like terminal output unless they actually are logs.
+Use the system sans stack for controls and conversational prose. Use size, weight and whitespace—not additional typefaces—to distinguish section titles from labels. Use monospace only for code, file paths, commands, tool names, and compact metadata. Avoid making whole cards feel like terminal output unless they actually are logs.
 
 Scale should stay tight: 11px metadata, 12px labels, 14px body, 16–18px headings. Do not proliferate 10px/10.5px/12.5px one-offs unless there is a real layout constraint.
 

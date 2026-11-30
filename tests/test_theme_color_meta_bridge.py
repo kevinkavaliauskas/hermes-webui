@@ -124,18 +124,11 @@ class TestBootJsThemeColorSync:
         assert "if(!link){ _syncThemeColorMeta(); return; }" in src
 
 
-class TestStyleCssBgVarPresent:
-    """The bridge depends on every theme/skin defining the --bg CSS variable.
-    These are the canonical locations as of v0.51.x — if any are missing or
-    renamed the meta-tag reader returns empty and the Mac chrome reverts to the
-    static prefers-color-scheme defaults.
-    """
-
-    def test_root_light_defines_bg(self):
-        src = STYLE.read_text(encoding="utf-8")
-        # :root (light default) at the top of the file defines --bg.
-        assert "--bg:#FEFCF7" in src or "--bg: #FEFCF7" in src
-
-    def test_root_dark_defines_bg(self):
-        src = STYLE.read_text(encoding="utf-8")
-        assert "--bg:#0D0D1A" in src or "--bg: #0D0D1A" in src
+def test_default_sidebar_matches_native_chrome_before_first_paint():
+    """The mode-specific fallback must match the sidebar that boot.js samples."""
+    css = STYLE.read_text(encoding="utf-8")
+    html = INDEX.read_text(encoding="utf-8")
+    for mode, selector in (("light", ":root"), ("dark", ":root.dark")):
+        palette = css.split(f"{selector}:not([data-skin]) {{", 1)[1].split("}", 1)[0]
+        sidebar = palette.split("--sidebar:", 1)[1].split(";", 1)[0].strip()
+        assert f'content="{sidebar}" media="(prefers-color-scheme: {mode})"' in html
