@@ -80,6 +80,11 @@ def _start_fresh_chat(page, trigger):
     """Start a fresh chat via ``trigger``; return failure lines for the driver itself."""
     if trigger == "button":
         page.click("#btnNewChat")
+    elif trigger == "cmd-shift-o":
+        page.focus("#sessionSearch")
+        page.keyboard.press("Meta+Shift+o")
+        if page.evaluate("document.activeElement.id") != "msg":
+            return ["  [cmd-shift-o] the composer did not take keyboard focus"]
     elif trigger == "slash":
         # The first slash command after page load starts the skill, bundle and agent
         # metadata loaders; each one re-opens the autocomplete when it lands, which can
@@ -248,7 +253,7 @@ def main():
             browser = pw.chromium.launch(
                 headless=True, args=["--no-sandbox", "--disable-dev-shm-usage"]
             )
-            for trigger in ("button", "shortcut", "slash", "send"):
+            for trigger in ("button", "shortcut", "cmd-shift-o", "slash", "send"):
                 failures.extend(_check(browser, trigger))
             browser.close()
 

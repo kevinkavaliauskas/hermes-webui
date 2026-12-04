@@ -2729,11 +2729,11 @@ $('btnNewChat').onclick=async()=>{
   // `_restoreSettledSession()` in messages.js: an active stream id or a queued
   // pending user message means the session is real, not empty.
   if(_currentSessionIsReusableEmptyChat()){
-    $('msg').focus();closeMobileSidebar();return;
+    closeMobileSidebar();$('msg').focus();return;
   }
   if(typeof _restoreRememberedNewChatDraftSession==='function'
      && await _restoreRememberedNewChatDraftSession()){
-    await renderSessionList();closeMobileSidebar();$('msg').focus();return;
+    closeMobileSidebar();$('msg').focus();await renderSessionList();return;
   }
   // newSession() schedules the sidebar refresh itself; awaiting another here
   // queued a second full list read in front of the composer focus (#7936).
@@ -3156,8 +3156,12 @@ document.addEventListener('keydown',async e=>{
     if(e.defaultPrevented||e.isComposing) return;
     e.preventDefault();
     if(e.repeat||Array.from(document.querySelectorAll('[aria-modal="true"],dialog[open]')).some(el=>el.getClientRects().length)) return;
-    if(_currentPanel!=='chat') switchPanel('chat');
-    $('btnNewChat').click();
+    if(_currentPanel!=='chat'&&!await switchPanel('chat')) return;
+    // Move the caret on the shortcut itself, not on a synthetic sidebar click.
+    // The shared action focuses again once session creation/draft restore settles.
+    closeMobileSidebar();
+    $('msg').focus({preventScroll:true});
+    await $('btnNewChat').onclick();
     return;
   }
   // Cmd/Ctrl+B toggles desktop sidebar collapse (VS Code convention).
