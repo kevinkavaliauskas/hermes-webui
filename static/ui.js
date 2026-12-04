@@ -11947,6 +11947,8 @@ function updateSendBtn(){
   } else if(action==='disabled'){
     btn.classList.remove('visible');
   }
+  // Draft restores, sends and attachment changes all pass through here.
+  if(typeof _syncComposerUnfold==='function') _syncComposerUnfold();
 }
 
 async function handleComposerPrimaryAction(){
@@ -22488,6 +22490,286 @@ function _processWakeupCardHtml(info, rawText, extras){
   return `<details class="process-wakeup-card"><summary class="process-wakeup-summary"><span class="process-wakeup-toggle">${li('chevron-right',12)}</span><span class="process-wakeup-label">${li('terminal',13)}<span>${esc(t('process_wakeup_label'))}</span></span>${cmdHtml}${chip}${extras.timeHtml||''}</summary><div class="process-wakeup-detail">${extras.filesHtml||''}${patternRow}${cmdRow}<div class="msg-body process-wakeup-body">${outHtml}</div>${extras.footHtml||''}</div></details>`;
 }
 
+// ── Background ledger (default skin) ─────────────────────────────────────────
+// A structured process wakeup reads as a one-line timestamp marker in the
+// transcript; its details open in a side panel (phone: bottom sheet) and the
+// titlebar summarises the session's background results. Every value comes from
+// the persisted wakeup row (_wakeup_meta or the parsed body) and the settled
+// turn that answered it — nothing is inferred or simulated. Named skins keep
+// the inline .process-wakeup-card; CSS decides which of the two is visible.
+function _processWakeupTone(info){
+  if(!info) return 'neutral';
+  if(info.type==='watch_match') return 'watch';
+  const exitStr=info.exitCode==null?'':String(info.exitCode);
+  if(exitStr==='0') return 'ok';
+  return /^-?\d+$/.test(exitStr)?'fail':'neutral';
+}
+function _processWakeupTitle(info){
+  const tone=_processWakeupTone(info);
+  if(tone==='watch') return t('process_wakeup_matched');
+  if(tone==='fail') return t('ledger_process_failed');
+  return t('ledger_process_finished');
+}
+function _processWakeupToneIcon(tone, size){
+  if(tone==='watch') return li('eye',size);
+  if(tone==='fail') return li('x',size);
+  if(tone==='ok') return li('check',size);
+  return li('terminal',size);
+}
+function _processWakeupMarkerHtml(info, rawIdx, timeText){
+  const tone=_processWakeupTone(info);
+  const exitStr=info.exitCode==null?'':String(info.exitCode);
+  const detail=tone==='watch'
+    ? (info.pattern?`“${String(info.pattern)}”`:'')
+    : (exitStr?`exit ${exitStr}`:'');
+  const text=[timeText,_processWakeupTitle(info),detail].filter(Boolean).join(' · ');
+  return `<button type="button" class="process-wakeup-marker" data-tone="${tone}" data-ledger-open="${esc(String(rawIdx))}" aria-haspopup="dialog" aria-controls="bgLedgerPanel" aria-expanded="false"><i aria-hidden="true"></i><span class="process-wakeup-marker-label">${_processWakeupToneIcon(tone,12)}<span>${esc(text)}</span></span><i aria-hidden="true"></i></button>`;
+}
+function _processWakeupTextForMessage(m){
+  let text=msgContent(m);
+  if(typeof _stripWorkspaceDisplayPrefix==='function') text=_stripWorkspaceDisplayPrefix(text);
+  if(typeof _stripAttachedFilesMarkerForDisplay==='function') text=_stripAttachedFilesMarkerForDisplay(text);
+  return String(text||'').trim();
+}
+function _backgroundLedgerEntries(){
+  const msgs=Array.isArray(S.messages)?S.messages:[];
+  const entries=[];
+  for(let i=0;i<msgs.length;i++){
+    const m=msgs[i];
+    if(!m||m._source!=='process_wakeup') continue;
+    const info=_processWakeupInfo(m,_processWakeupTextForMessage(m));
+    if(info) entries.push({rawIdx:i,m,info});
+  }
+  return entries;
+}
+// The answering turn's settled duration: the last assistant row before the
+// next visible user row. Absent while the turn is still running.
+function _backgroundLedgerAnswerDuration(rawIdx){
+  const msgs=Array.isArray(S.messages)?S.messages:[];
+  let duration='';
+  for(let i=rawIdx+1;i<msgs.length;i++){
+    const m=msgs[i];
+    if(!m) continue;
+    if(m.role==='user') break;
+    if(m.role==='assistant'&&!m._live&&m._turnDuration!=null) duration=_formatTurnDuration(m._turnDuration);
+  }
+  return duration;
+}
+function _backgroundLedgerPanelHtml(entry){
+  const info=entry.info;
+  const tone=_processWakeupTone(info);
+  const facts=[];
+  if(tone==='watch'&&info.pattern) facts.push([t('process_wakeup_matched'),`<code>${esc(String(info.pattern))}</code>`]);
+  if(info.exitCode!=null&&String(info.exitCode)!=='') facts.push([t('ledger_exit_code'),`<code>${esc(String(info.exitCode))}</code>`]);
+  if(info.taskId) facts.push([t('ledger_task'),`<code>${esc(info.taskId)}</code>`]);
+  const woke=_formatMessageFooterTimestamp(entry.m._ts||entry.m.timestamp);
+  const answered=_backgroundLedgerAnswerDuration(entry.rawIdx);
+  const wokeText=[woke,answered?t('ledger_answered_in',answered):''].filter(Boolean).join(' · ');
+  if(wokeText) facts.push([t('ledger_woke'),esc(wokeText)]);
+  const factsHtml=facts.length?`<dl class="bg-ledger-facts">${facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`:'';
+  const cmdHtml=info.command?`<span class="bg-ledger-key">${esc(t('ledger_command'))}</span><pre class="bg-ledger-pre">${esc(info.command)}</pre>`:'';
+  const output=info.output!=null?String(info.output):'';
+  const outHtml=output.trim()?`<span class="bg-ledger-key">${esc(t('ledger_output'))}</span><pre class="bg-ledger-pre">${esc(output)}</pre>`:'';
+  return `<div class="bg-ledger-head"><span class="bg-ledger-kicker">${li('terminal',14)}<span>${esc(t('ledger_background'))}</span></span><button type="button" class="bg-ledger-close" data-ledger-close aria-label="${esc(t('ledger_close'))}" title="${esc(t('ledger_close'))}">${li('x',14)}</button></div><h2 class="bg-ledger-title" id="bgLedgerTitle" tabindex="-1" data-tone="${tone}">${_processWakeupToneIcon(tone,14)}<span>${esc(_processWakeupTitle(info))}</span></h2>${factsHtml}<div class="bg-ledger-detail">${cmdHtml}${outHtml}</div>`;
+}
+let _backgroundLedgerTrigger=null;
+function _backgroundLedgerSyncExpanded(){
+  const panel=document.getElementById('bgLedgerPanel');
+  const open=!!(panel&&!panel.hidden);
+  const openIdx=open?panel.dataset.rawIdx:'';
+  const status=document.getElementById('titlebarBgStatus');
+  if(status) status.setAttribute('aria-expanded',String(open));
+  document.querySelectorAll('.process-wakeup-marker[data-ledger-open]').forEach(btn=>{
+    btn.setAttribute('aria-expanded',String(open&&btn.dataset.ledgerOpen===openIdx));
+  });
+}
+function openBackgroundLedger(rawIdx, trigger){
+  const panel=document.getElementById('bgLedgerPanel');
+  if(!panel) return;
+  const entries=_backgroundLedgerEntries();
+  if(!entries.length) return;
+  const entry=rawIdx==null ? entries[entries.length-1] : entries.find(e=>e.rawIdx===Number(rawIdx));
+  if(!entry) return;
+  panel.innerHTML=_backgroundLedgerPanelHtml(entry);
+  panel.dataset.rawIdx=String(entry.rawIdx);
+  panel.dataset.sessionId=(S.session&&S.session.session_id)||'';
+  panel.hidden=false;
+  _backgroundLedgerTrigger=trigger||null;
+  _backgroundLedgerSyncExpanded();
+  const title=panel.querySelector('.bg-ledger-title');
+  if(title) title.focus({preventScroll:true});
+}
+function closeBackgroundLedger(restoreFocus){
+  const panel=document.getElementById('bgLedgerPanel');
+  if(!panel||panel.hidden) return;
+  const hadFocus=panel.contains(document.activeElement);
+  panel.hidden=true;
+  panel.innerHTML='';
+  delete panel.dataset.rawIdx;
+  const trigger=_backgroundLedgerTrigger;
+  _backgroundLedgerTrigger=null;
+  _backgroundLedgerSyncExpanded();
+  if((restoreFocus||hadFocus)&&trigger&&trigger.isConnected&&trigger.getClientRects().length) trigger.focus();
+}
+// Titlebar summary of the current session's background results. Hidden when
+// the loaded transcript has no structured process wakeups.
+function _syncBackgroundLedgerStatus(){
+  const btn=document.getElementById('titlebarBgStatus');
+  const panel=document.getElementById('bgLedgerPanel');
+  const sid=(S.session&&S.session.session_id)||'';
+  const entries=sid?_backgroundLedgerEntries():[];
+  if(panel&&!panel.hidden&&(panel.dataset.sessionId!==sid||!entries.some(e=>String(e.rawIdx)===panel.dataset.rawIdx))) closeBackgroundLedger(false);
+  if(!btn) return;
+  if(!entries.length){
+    btn.hidden=true;
+    return;
+  }
+  let finished=0, matched=0, failed=0;
+  for(const e of entries){
+    const tone=_processWakeupTone(e.info);
+    if(tone==='watch') matched++;
+    else if(tone==='fail') failed++;
+    else finished++;
+  }
+  const parts=[];
+  if(failed) parts.push(`${failed} ${t('status_failed')}`);
+  if(finished) parts.push(t('ledger_finished_count',finished));
+  if(matched) parts.push(t('ledger_matched_count',matched));
+  const label=[t('ledger_background'),...parts].join(' · ');
+  const labelEl=btn.querySelector('.app-titlebar-bg-status-label');
+  if(labelEl) labelEl.textContent=label;
+  btn.setAttribute('aria-label',label);
+  btn.dataset.tone=_processWakeupTone(entries[entries.length-1].info);
+  btn.hidden=false;
+  _backgroundLedgerSyncExpanded();
+}
+if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
+  document.addEventListener('click',e=>{
+    const target=e.target&&e.target.closest?e.target:null;
+    if(!target) return;
+    const marker=target.closest('[data-ledger-open]');
+    if(marker){
+      const panel=document.getElementById('bgLedgerPanel');
+      if(panel&&!panel.hidden&&panel.dataset.rawIdx===marker.dataset.ledgerOpen) closeBackgroundLedger(true);
+      else openBackgroundLedger(marker.dataset.ledgerOpen,marker);
+      return;
+    }
+    if(target.closest('#titlebarBgStatus')){
+      const panel=document.getElementById('bgLedgerPanel');
+      if(panel&&!panel.hidden) closeBackgroundLedger(true);
+      else openBackgroundLedger(null,document.getElementById('titlebarBgStatus'));
+      return;
+    }
+    if(target.closest('[data-ledger-close]')) closeBackgroundLedger(true);
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape') return;
+    const panel=document.getElementById('bgLedgerPanel');
+    if(!panel||panel.hidden) return;
+    const active=document.activeElement;
+    if(!(panel.contains(active)||(active&&active.closest&&active.closest('[data-ledger-open],#titlebarBgStatus')))) return;
+    e.preventDefault();
+    closeBackgroundLedger(true);
+  });
+  // Phone sheet: a tap outside dismisses it. The desktop panel stays open
+  // beside the transcript until it is closed explicitly.
+  document.addEventListener('pointerdown',e=>{
+    const panel=document.getElementById('bgLedgerPanel');
+    if(!panel||panel.hidden||!window.matchMedia||!window.matchMedia('(max-width: 640px)').matches) return;
+    const target=e.target;
+    if(!target||!target.closest||panel.contains(target)||target.closest('[data-ledger-open],#titlebarBgStatus')) return;
+    closeBackgroundLedger(false);
+  });
+}
+
+// ── Outcome line (default skin) ──────────────────────────────────────────────
+// The turn-final answer ends with one disclosure naming the result from the
+// settled turn metadata (error flag + _turnDuration); model, timing, token
+// usage (when that preference is on) and the turn's tool calls sit behind it.
+// Named skins hide it via CSS and keep the inline footer labels.
+const _turnOutcomeOpenKeys=new Set();
+function _turnOutcomeKey(mi){
+  const sid=(S.session&&S.session.session_id)||'';
+  return sid?`${sid}:${mi}`:'';
+}
+function _turnOutcomeToolNames(mi){
+  const msgs=Array.isArray(S.messages)?S.messages:[];
+  let start=0;
+  for(let i=mi;i>=0;i--){
+    const m=msgs[i];
+    if(m&&m.role==='user'){start=i+1;break;}
+  }
+  const names=[];
+  const covered=new Set();
+  if(Array.isArray(S.toolCalls)){
+    for(const tc of S.toolCalls){
+      const idx=tc&&tc.assistant_msg_idx;
+      if(typeof idx!=='number'||idx<start||idx>mi) continue;
+      covered.add(idx);
+      names.push(_toolDisplayName(tc));
+    }
+  }
+  for(let i=start;i<=mi;i++){
+    const m=msgs[i];
+    if(!m||m.role!=='assistant'||covered.has(i)||!Array.isArray(m.tool_calls)) continue;
+    for(const call of m.tool_calls){
+      const name=call&&((call.function&&call.function.name)||call.name);
+      if(name) names.push(_toolDisplayName({name:String(name)}));
+    }
+  }
+  return names;
+}
+function _turnOutcomeToolSummary(names){
+  const counts=new Map();
+  for(const n of names) counts.set(n,(counts.get(n)||0)+1);
+  return [...counts].map(([n,c])=>c>1?`${n} ×${c}`:n).join(', ');
+}
+function _turnOutcomeHtml(msg, mi, opts){
+  const durationText=_formatTurnDuration(msg._turnDuration);
+  const modelText=(opts&&opts.modelText)||'';
+  if(!durationText&&!modelText&&!msg._error) return '';
+  const failed=!!msg._error;
+  const label=failed?t('turn_outcome_failed'):(durationText?t('turn_outcome_done_in',durationText):t('done'));
+  const rows=[];
+  if(modelText){
+    const title=(opts&&opts.modelTitle&&opts.modelTitle!==modelText)?` title="${esc(opts.modelTitle)}"`:'';
+    rows.push([t('composer_mobile_model'),`<span${title}>${esc(modelText)}</span>`]);
+  }
+  if(durationText) rows.push([t('turn_receipt_duration'),esc(durationText)]);
+  const ttft=msg._firstTokenMs!=null?_formatFirstToken(msg._firstTokenMs):'';
+  if(ttft) rows.push([t('first_token_time'),esc(ttft)]);
+  if(window._showTokenUsage&&msg._turnUsage){
+    rows.push([t('turn_receipt_tokens'),esc(`${_fmtTokens(msg._turnUsage.input_tokens||0)} in · ${_fmtTokens(msg._turnUsage.output_tokens||0)} out`)]);
+  }
+  const tools=_turnOutcomeToolSummary(_turnOutcomeToolNames(mi));
+  if(tools) rows.push([t('turn_receipt_tools'),esc(tools)]);
+  const key=_turnOutcomeKey(mi);
+  const open=key&&_turnOutcomeOpenKeys.has(key)?' open':'';
+  const glyph=failed?li('x',12):li('check',12);
+  const receipt=rows.length?`<dl class="turn-receipt">${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`:'';
+  return `<details class="turn-outcome" data-outcome="${failed?'failed':'done'}" data-outcome-key="${esc(key)}"${open}><summary><span class="turn-outcome-glyph" aria-hidden="true">${glyph}</span><span class="turn-outcome-label">${esc(label)}</span></summary>${receipt}</details>`;
+}
+function _renderTurnOutcome(row, mi, msg, opts){
+  const footerRows=row?row.querySelectorAll(`.assistant-segment[data-msg-idx="${mi}"] .msg-foot`):[];
+  const foot=footerRows.length?footerRows[footerRows.length-1]:null;
+  if(!foot||foot.querySelector(':scope > .turn-outcome')) return;
+  const html=_turnOutcomeHtml(msg, mi, opts);
+  if(!html) return;
+  foot.insertAdjacentHTML('afterbegin',html);
+  foot.classList.add('msg-foot-with-outcome');
+}
+if(typeof document!=='undefined'&&typeof document.addEventListener==='function'){
+  // <details> toggle does not bubble; capture it so open state survives the
+  // transcript rebuilds and cached-HTML restores of this tab.
+  document.addEventListener('toggle',e=>{
+    const el=e.target;
+    if(!el||!el.classList||!el.classList.contains('turn-outcome')) return;
+    const key=el.getAttribute('data-outcome-key');
+    if(!key) return;
+    if(el.open) _turnOutcomeOpenKeys.add(key); else _turnOutcomeOpenKeys.delete(key);
+  },true);
+}
+
 // #2051: parse into a <template> and move the nodes instead of insertAdjacentHTML —
 // every step is idempotent, so a DOM-API wrapper (e.g. an anti-fingerprinting
 // extension) that executes the call twice cannot duplicate the block.
@@ -22518,6 +22800,9 @@ function renderMessages(options){
   _lastMessageRenderAt=performance.now();
   // typeof guard: node harnesses extract renderMessages() without its helpers (#6717).
   if(!(options&&options._internalMeasurement) && typeof _resetMessageVirtualMeasurementBurst==='function'){ _resetMessageVirtualMeasurementBurst(); }
+  // Every render path (including cached-HTML restores) re-derives the titlebar
+  // background summary from the current S.messages.
+  if(typeof _syncBackgroundLedgerStatus==='function'){ try{ _syncBackgroundLedgerStatus(); }catch(_){ } }
   const preserveScroll=!!(options&&options.preserveScroll);
   const virtualFallback=!!(options&&options._virtualFallback);
   // Capture the pre-wipe scroll position when preserving OR when the reader has
@@ -23177,6 +23462,7 @@ function renderMessages(options){
         const exitStr=wakeupInfo.exitCode==null?'':String(wakeupInfo.exitCode);
         if(wakeupInfo.type==='completion'&&/^-?\d+$/.test(exitStr)&&exitStr!=='0') noticeClass+=' process-wakeup-fail';
         noticeInnerHtml=_processWakeupCardHtml(wakeupInfo, processText, {timeHtml, filesHtml, footHtml:`<div class="msg-foot"><span class="msg-actions">${copyBtn}</span></div>`});
+        if(typeof _processWakeupMarkerHtml==='function') noticeInnerHtml=_processWakeupMarkerHtml(wakeupInfo, rawIdx, tsTime)+noticeInnerHtml;
       }else{
         const processTextHtml=processText?`<pre class="process-wakeup-text">${esc(processText)}</pre>`:'';
         noticeInnerHtml=`<div class="process-wakeup-label">${li('terminal',13)}<span>${esc(t('process_wakeup_label'))}</span></div>${filesHtml}<div class="msg-body process-wakeup-body">${processTextHtml}</div>${processFootHtml}`;
@@ -24006,6 +24292,9 @@ function renderMessages(options){
       const compactWorklogForMessage=isCompactWorklogMode()&&(toolCallAssistantIdxs.has(mi)||assistantThinking.has(mi));
       const durationText=compactWorklogForMessage?'':_formatTurnDuration(msg._turnDuration);
       const usedModelText=_usedModelTurnChipLabel(msg);
+      if(isTurnFinal&&!msg._live&&typeof _renderTurnOutcome==='function'){
+        _renderTurnOutcome(row, mi, msg, {modelText:usedModelText||gatewayText, modelTitle:String(msg._usedModel||'').trim()});
+      }
       if(!hasTurnUsage&&!durationText&&!gatewayText&&!failoverText&&!modelWarningText&&!usedModelText) continue;
       // Scope the footer lookup to this message's own segments. The turn's
       // last .msg-foot belongs to the turn's final answer, and the duplicate

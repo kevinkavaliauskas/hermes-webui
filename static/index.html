@@ -139,6 +139,7 @@
     <span class="app-titlebar-sub" id="appTitlebarSub" hidden></span>
   </div>
   <div class="app-titlebar-spacer" aria-hidden="true"></div>
+  <button class="app-titlebar-bg-status" id="titlebarBgStatus" type="button" aria-haspopup="dialog" aria-controls="bgLedgerPanel" aria-expanded="false" hidden><span class="app-titlebar-bg-status-dot" aria-hidden="true"></span><span class="app-titlebar-bg-status-label"></span></button>
   <button class="app-titlebar-new-chat" id="btnTitlebarNewChat" onclick="$('btnNewChat') && $('btnNewChat').click()" type="button" aria-label="New conversation" data-i18n-title="new_conversation" data-i18n-aria-label="new_conversation" title="New conversation">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16">
       <line x1="12" y1="5" x2="12" y2="19"/>
@@ -637,7 +638,13 @@
           <span class="voice-mode-indicator" id="voiceModeIndicator"></span>
           <span class="voice-mode-label" id="voiceModeLabel"></span>
         </div>
+        <button type="button" class="composer-plus-btn" id="btnComposerPlus" aria-haspopup="menu" aria-expanded="false" aria-controls="composerPlusMenu" data-i18n-aria-label="composer_plus_label" data-i18n-title="composer_plus_label" aria-label="Add files, prompts, commands and voice" title="Add files, prompts, commands and voice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <div class="composer-plus-menu" id="composerPlusMenu" role="menu" data-i18n-aria-label="composer_plus_label" aria-label="Add files, prompts, commands and voice" hidden></div>
         <textarea id="msg" rows="1" enterkeyhint="enter" placeholder="Message Hermes…"></textarea>
+        <div class="composer-line-end" id="composerLineEnd">
+          <span class="composer-rest-model" id="composerRestModel" aria-hidden="true"></span>
+          <button type="button" class="composer-line-mic" id="btnComposerLineMic" data-tooltip="Dictate" data-i18n-title="voice_dictate" data-i18n-aria-label="voice_dictate" aria-label="Dictate" title="Dictate" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/></svg></button>
+        </div>
         <div id="composerChatReadOnlyNotice" class="composer-chat-read-only" hidden>
           <span id="composerChatReadOnlyReason" role="status"></span>
           <a id="composerChatReadOnlyHelp" href="https://github.com/nesquena/hermes-webui/blob/master/docs/advanced-chat-setup.md#gateway-session-connection" target="_blank" rel="noopener noreferrer" data-i18n="composer_read_only_connection" hidden>How to connect</a>
@@ -833,6 +840,7 @@
         <div class="upload-bar-wrap" id="uploadBarWrap"><div class="upload-bar" id="uploadBar"></div></div>
       </div>
     </div>
+    <aside class="bg-ledger-panel" id="bgLedgerPanel" role="dialog" aria-modal="false" aria-labelledby="bgLedgerTitle" hidden></aside>
     </div><!-- /#mainChat -->
     <div id="mainSkills" class="main-view">
       <div class="main-view-header">

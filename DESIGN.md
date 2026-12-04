@@ -158,7 +158,9 @@ needed to explain a visible recovery or error state.
 
 ### Composer
 
-The composer is the command surface. Keep it legible and focused: modest radius, subtle border, transparent inactive chips, no theatrical hover scaling.
+The default chat uses 14 px Inter for user messages and assistant prose. User messages have evenly rounded corners. Inline links use weight and an underline; completed replies expose timing and available tool details in an expandable outcome line. Background process wakeups appear as transcript markers: select one to inspect its command and output, or open the background status in the title bar for the latest event.
+
+The default composer folds to one line when idle. Focus or a draft reveals settings. The plus button opens the tools menu on the first click, including when folded. Named skins retain their existing controls. Verify the folded first click and Ledger selection with `bash tests/browser_unfolding_ledger.sh` against an isolated local WebUI on port 18816.
 
 ## Do's and Don'ts
 

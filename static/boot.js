@@ -1107,6 +1107,257 @@ Object.values(_attachChoiceCapabilityQueries).forEach(query=>{
   else if(typeof query.addListener==='function')query.addListener(_handleAttachChoiceCapabilityChange);
 });
 
+// ── Unfolding composer (default skin) ─────────────────────────────────────────────
+// At rest the composer is one line: + menu, message, model, dictation, send.
+// Focus, a draft, attachments, recording, an open composer menu, YOLO or a
+// composer status unfold the settings row (`data-unfolded` on #composerBox).
+// The + menu and the line mic only delegate to the existing controls, so their
+// availability, composer-control preferences and handlers stay authoritative.
+// Named skins hide the + menu and line mic in CSS and keep today's footer.
+const _COMPOSER_PLUS_ICONS={
+  attach:'<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  photo:'<rect x="3" y="6" width="18" height="15" rx="2"/><path d="m7 6 2-3h6l2 3"/><circle cx="12" cy="13" r="4"/>',
+  saved:'<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  commands:'<path d="M15 4 9 20"/>',
+  dictate:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/>',
+  voice:'<path d="M2 10v4M6 6v12M10 3v18M14 8v8M18 5v14M22 10v4"/>',
+  terminal:'<path d="m5 17 5-5-5-5M12 19h7"/>',
+};
+let _composerUnfoldPointerHold=false;
+function _composerControlAvailable(el){
+  if(!el||el.hidden||el.disabled) return false;
+  if(el.classList.contains('composer-control-hidden')) return false;
+  return el.style.display!=='none';
+}
+function _composerPlusMenuOpen(){
+  const menu=$('composerPlusMenu');
+  return !!(menu&&!menu.hidden);
+}
+function _composerShouldUnfold(){
+  const box=$('composerBox');
+  if(!box) return false;
+  const wrap=$('composerWrap');
+  const ta=$('msg');
+  const active=document.activeElement;
+  if(active&&active!==document.body&&((wrap&&wrap.contains(active))||(active.closest&&active.closest('.model-dropdown,.profile-dropdown,.ws-dropdown')))) return true;
+  if(_composerUnfoldPointerHold) return true;
+  if(ta&&ta.value) return true;
+  if(S.pendingFiles&&S.pendingFiles.length) return true;
+  if(window._micActive) return true;
+  if(typeof window._voiceModeActive==='function'&&window._voiceModeActive()) return true;
+  if(_composerPlusMenuOpen()) return true;
+  // YOLO is the only sign that approvals are skipped (#9101); a composer
+  // status or running /background badge is live state. Keep them on screen.
+  for(const id of ['yoloPill','composerStatus','bgBadge']){
+    const el=$(id);
+    if(el&&el.style.display!=='none'&&!el.classList.contains('composer-control-hidden')&&(id!=='composerStatus'||(el.textContent||'').trim())) return true;
+  }
+  if(box.querySelector('[aria-expanded="true"],.open')) return true;
+  if(document.querySelector('.model-dropdown.open,.profile-dropdown.open,#composerWsDropdown:not([hidden])')) return true;
+  const saved=$('savedPromptsPopup');
+  if(saved&&saved.style.display&&saved.style.display!=='none') return true;
+  const attachChoice=$('attachChoicePopup');
+  if(attachChoice&&!attachChoice.hidden) return true;
+  return false;
+}
+function _syncComposerUnfold(){
+  const box=$('composerBox');
+  if(!box) return;
+  const open=_composerShouldUnfold();
+  if(box.hasAttribute('data-unfolded')===open) return;
+  box.toggleAttribute('data-unfolded',open);
+  if(open&&typeof _scheduleComposerFit==='function') _scheduleComposerFit();
+}
+window._syncComposerUnfold=_syncComposerUnfold;
+function _syncComposerLineControls(){
+  const mic=$('btnMic');
+  const lineMic=$('btnComposerLineMic');
+  if(lineMic){
+    const available=_composerControlAvailable(mic);
+    lineMic.hidden=!available;
+    if(mic){
+      const recording=mic.classList.contains('recording');
+      lineMic.classList.toggle('recording',recording);
+      lineMic.setAttribute('aria-pressed',String(recording));
+      const label=mic.getAttribute('data-tooltip')||mic.getAttribute('title')||'';
+      if(label){lineMic.title=label;lineMic.setAttribute('aria-label',label);}
+      const key=mic.getAttribute('data-i18n-title');
+      if(key){lineMic.setAttribute('data-i18n-title',key);lineMic.setAttribute('data-i18n-aria-label',key);}
+    }
+  }
+  const rest=$('composerRestModel');
+  if(rest){
+    const label=$('composerModelLabel');
+    const wrap=document.querySelector('.composer-model-wrap');
+    rest.textContent=(wrap&&wrap.classList.contains('composer-control-hidden'))?'':((label&&label.textContent)||'').trim();
+  }
+}
+function _composerPlusMenuItems(){
+  const ta=$('msg');
+  const attach=$('btnAttach');
+  const readOnly=!!(ta&&(ta.disabled||ta.readOnly));
+  const items=[];
+  if(_composerControlAvailable(attach)&&!readOnly){
+    items.push({key:'attach',label:t('composer_control_attach'),run:()=>{const input=$('fileInput');if(input){input.value='';input.click();}}});
+    if(_shouldOfferCameraChoice()) items.push({key:'photo',label:t('composer_attach_photo'),run:()=>{const input=$('cameraFileInput');if(input){input.value='';input.click();}}});
+  }
+  if(_composerControlAvailable($('btnSavedPrompts'))&&typeof toggleSavedPromptsPopup==='function'){
+    items.push({key:'saved',label:t('composer_control_saved_prompts'),run:()=>toggleSavedPromptsPopup()});
+  }
+  const tools=[];
+  // Commands start a new draft; they never replace text the user has written.
+  if(ta&&!readOnly&&!ta.value) tools.push({key:'commands',label:t('composer_commands'),hint:'/',run:()=>{
+    ta.value='/';
+    ta.focus();
+    ta.setSelectionRange(1,1);
+    ta.dispatchEvent(new Event('input',{bubbles:true}));
+  }});
+  if(_composerControlAvailable($('btnMic'))) tools.push({key:'dictate',label:t(window._micActive?'voice_dictate_active':'voice_dictate'),run:()=>$('btnMic').click()});
+  const voice=$('btnVoiceMode');
+  if(_composerControlAvailable(voice)){
+    const voiceOn=typeof window._voiceModeActive==='function'&&window._voiceModeActive();
+    tools.push({key:'voice',label:t(voiceOn?'voice_mode_toggle_active':'voice_mode_toggle'),run:()=>voice.click()});
+  }
+  if(typeof cmdTerminal==='function'&&!S.terminalRemoteBackend) tools.push({key:'terminal',label:t('terminal_title'),hint:'/terminal',run:()=>cmdTerminal()});
+  if(items.length&&tools.length) items.push({separator:true});
+  return items.concat(tools);
+}
+function _composerPlusMenuButtons(){
+  const menu=$('composerPlusMenu');
+  return menu?[...menu.querySelectorAll('[role="menuitem"]')]:[];
+}
+function openComposerPlusMenu(){
+  const menu=$('composerPlusMenu');
+  const plus=$('btnComposerPlus');
+  if(!menu||!plus) return;
+  const items=_composerPlusMenuItems();
+  menu.innerHTML='';
+  for(const item of items){
+    if(item.separator){const sep=document.createElement('div');sep.className='composer-plus-sep';sep.setAttribute('role','separator');menu.appendChild(sep);continue;}
+    const entry=document.createElement('button');
+    entry.type='button';
+    entry.className='composer-plus-item';
+    entry.setAttribute('role','menuitem');
+    entry.tabIndex=-1;
+    entry.dataset.plusAction=item.key;
+    // Static icon markup only; the label and hint are set as text.
+    entry.innerHTML=`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_COMPOSER_PLUS_ICONS[item.key]||''}</svg><span class="composer-plus-label"></span>${item.hint?'<span class="composer-plus-hint" aria-hidden="true"></span>':''}`;
+    entry.querySelector('.composer-plus-label').textContent=item.label;
+    if(item.hint) entry.querySelector('.composer-plus-hint').textContent=item.hint;
+    entry._composerPlusRun=item.run;
+    menu.appendChild(entry);
+  }
+  if(!_composerPlusMenuButtons().length) return;
+  menu.hidden=false;
+  plus.setAttribute('aria-expanded','true');
+  _syncComposerUnfold();
+  _composerPlusMenuButtons()[0].focus({preventScroll:true});
+}
+function closeComposerPlusMenu(restoreFocus){
+  const menu=$('composerPlusMenu');
+  const plus=$('btnComposerPlus');
+  if(!menu||menu.hidden) return;
+  const hadFocus=menu.contains(document.activeElement);
+  menu.hidden=true;
+  menu.innerHTML='';
+  if(plus) plus.setAttribute('aria-expanded','false');
+  if((restoreFocus||hadFocus)&&plus) plus.focus({preventScroll:true});
+  _syncComposerUnfold();
+}
+window.closeComposerPlusMenu=closeComposerPlusMenu;
+(()=>{
+  const plus=$('btnComposerPlus');
+  const menu=$('composerPlusMenu');
+  const box=$('composerBox');
+  const wrap=$('composerWrap');
+  const lineMic=$('btnComposerLineMic');
+  const ta=$('msg');
+  if(!plus||!menu||!box) return;
+  // One click from the folded line: if the mousedown moved focus, the box
+  // would unfold under the pointer before mouseup and the click would land on
+  // another element. Keep focus where it is; the click opens the menu, which
+  // then unfolds the box.
+  const keepFocusWhileFolded=e=>{if(e.button===0&&!box.hasAttribute('data-unfolded'))e.preventDefault();};
+  plus.addEventListener('mousedown',keepFocusWhileFolded);
+  plus.addEventListener('click',e=>{
+    e.preventDefault();
+    if(_composerPlusMenuOpen()) closeComposerPlusMenu(true);
+    else openComposerPlusMenu();
+  });
+  plus.addEventListener('keydown',e=>{
+    if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!_composerPlusMenuOpen()){
+      e.preventDefault();
+      openComposerPlusMenu();
+      if(e.key==='ArrowUp'){const items=_composerPlusMenuButtons();if(items.length)items[items.length-1].focus();}
+    }
+  });
+  menu.addEventListener('click',e=>{
+    const btn=e.target.closest('[role="menuitem"]');
+    if(!btn) return;
+    const run=btn._composerPlusRun;
+    closeComposerPlusMenu(false);
+    if(btn.dataset.plusAction!=='commands'&&ta) ta.focus({preventScroll:true});
+    if(typeof run==='function') run();
+    _syncComposerUnfold();
+  });
+  menu.addEventListener('keydown',e=>{
+    const items=_composerPlusMenuButtons();
+    if(!items.length) return;
+    const i=items.indexOf(document.activeElement);
+    let next=-1;
+    if(e.key==='ArrowDown') next=i<0?0:(i+1)%items.length;
+    else if(e.key==='ArrowUp') next=i<0?items.length-1:(i-1+items.length)%items.length;
+    else if(e.key==='Home') next=0;
+    else if(e.key==='End') next=items.length-1;
+    else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeComposerPlusMenu(true);return;}
+    else if(e.key==='Tab'){closeComposerPlusMenu(false);return;}
+    else return;
+    e.preventDefault();
+    items[next].focus();
+  });
+  document.addEventListener('pointerdown',e=>{
+    if(_composerPlusMenuOpen()&&!e.target.closest('#composerPlusMenu,#btnComposerPlus')) closeComposerPlusMenu(false);
+  });
+  if(lineMic){
+    // The line mic forwards to #btnMic so tap-to-toggle, hold-to-talk and
+    // keyboard activation keep using the existing handlers and guards.
+    lineMic.addEventListener('mousedown',keepFocusWhileFolded);
+    const forward=type=>e=>{
+      const mic=$('btnMic');
+      if(!mic) return;
+      if(type==='pointerdown'&&lineMic.setPointerCapture){try{lineMic.setPointerCapture(e.pointerId);}catch(_){}}
+      mic.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,button:e.button,buttons:e.buttons,pointerId:e.pointerId,pointerType:e.pointerType,isPrimary:e.isPrimary,clientX:e.clientX,clientY:e.clientY}));
+    };
+    ['pointerdown','pointerup','pointercancel'].forEach(type=>lineMic.addEventListener(type,forward(type)));
+    lineMic.addEventListener('lostpointercapture',forward('pointerleave'));
+    lineMic.addEventListener('click',e=>{if(e.detail===0)$('btnMic')?.click();});
+  }
+  if(wrap){
+    wrap.addEventListener('focusin',_syncComposerUnfold);
+    wrap.addEventListener('focusout',()=>setTimeout(_syncComposerUnfold,0));
+    wrap.addEventListener('pointerdown',()=>{_composerUnfoldPointerHold=box.hasAttribute('data-unfolded');});
+  }
+  const releaseHold=()=>{if(!_composerUnfoldPointerHold)return;setTimeout(()=>{_composerUnfoldPointerHold=false;_syncComposerUnfold();},0);};
+  document.addEventListener('pointerup',releaseHold,true);
+  document.addEventListener('pointercancel',releaseHold,true);
+  document.addEventListener('click',()=>setTimeout(_syncComposerUnfold,0));
+  document.addEventListener('keyup',e=>{if(e.key==='Escape')setTimeout(_syncComposerUnfold,0);});
+  if(ta) ta.addEventListener('input',_syncComposerUnfold);
+  if(typeof MutationObserver==='function'){
+    const sync=()=>{_syncComposerLineControls();_syncComposerUnfold();};
+    const mo=new MutationObserver(sync);
+    ['btnMic','btnVoiceMode','yoloPill','composerStatus','bgBadge','savedPromptsPopup','attachChoicePopup'].forEach(id=>{const el=$(id);if(el)mo.observe(el,{attributes:true,attributeFilter:['style','class','hidden','disabled','title','data-tooltip','data-i18n-title']});});
+    const modelWrap=document.querySelector('.composer-model-wrap');
+    if(modelWrap) mo.observe(modelWrap,{attributes:true,attributeFilter:['class']});
+    const modelLabel=$('composerModelLabel');
+    if(modelLabel) mo.observe(modelLabel,{childList:true,characterData:true,subtree:true});
+    const tray=$('attachTray');
+    if(tray) mo.observe(tray,{childList:true});
+  }
+  _syncComposerLineControls();
+  _syncComposerUnfold();
+})();
+
 // ── Voice input (Web Speech API + MediaRecorder fallback) ───────────────────
 function _micIsLocalhostOrLoopback(hostname){
   const host=String(hostname||'').toLowerCase().replace(/^\[|\]$/g,'');

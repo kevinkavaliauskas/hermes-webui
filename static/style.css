@@ -8025,3 +8025,171 @@ html[data-conversation-outline="enabled"] #outlineToggleBtn:not([hidden]){displa
 /* Settings field highlight (mirrors msg-question-highlight / _highlightQuestionRow pattern) */
 .settings-field-highlight { animation: settings-field-pulse 1.6s ease-out; }
 @keyframes settings-field-pulse { 0% { box-shadow: 0 0 0 0 var(--focus-ring); } 35% { box-shadow: 0 0 0 4px var(--focus-ring); } 100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); } }
+
+/* ── Approved chat design (default skin) ─────────────────────────────────────
+   Decision record: .local/message-box-prototype/APPROVED.md (not shipped).
+   Inter conversation type, evenly rounded outgoing messages, the outcome line,
+   the background ledger and the unfolding composer. Named skins keep their own
+   conversation and composer chrome, so every new hook is hidden by default and
+   only the default skin (light and dark) opts in. */
+@font-face{font-family:"Inter Hermes";src:url("vendor/inter/4.001/InterVariable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap;}
+.turn-outcome,.process-wakeup-marker,.app-titlebar-bg-status,#btnComposerPlus,.composer-plus-menu,#composerLineEnd{display:none;}
+:root:not([data-skin]){
+  --font-conversation:"Inter Hermes",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --message-body-line-height:1.55;
+  --user-bubble-bg:#eaeaf0;--user-bubble-border:transparent;
+  --outcome-ok:#4f7d5c;
+}
+:root.dark:not([data-skin]){--user-bubble-bg:#2c2d34;--outcome-ok:#86c08b;}
+
+/* Conversation type: answer first, compact Inter rhythm, same-ink links. */
+:root:not([data-skin]) .msg-body{letter-spacing:-.006em;font-feature-settings:"cv11";}
+:root:not([data-skin]) :is(.assistant-turn,.msg-row[data-role="assistant"]) .msg-body a{color:inherit;font-weight:560;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 32%,transparent);text-decoration-thickness:1px;text-underline-offset:2px;}
+:root:not([data-skin]) :is(.assistant-turn,.msg-row[data-role="assistant"]) .msg-body a:hover{text-decoration-color:currentColor;}
+:root:not([data-skin]) :is(.assistant-turn,.msg-row[data-role="assistant"]) .msg-body li::marker{font-size:.8em;font-weight:500;color:var(--muted);}
+/* The role header is only kept where it is the Transparent-mode turn toggle. */
+:root:not([data-skin]) .assistant-turn > .msg-role.assistant:not(:has(.transparent-turn-chevron)){display:none;}
+:root:not([data-skin]) .msg-row[data-role="user"]{max-width:87%;}
+@media (max-width:600px){:root:not([data-skin]) .msg-row[data-role="user"]{max-width:90%;}}
+:root:not([data-skin]) .msg-row[data-role="user"] .msg-body{border:0;border-radius:22px;padding:8px 16px;line-height:1.5;letter-spacing:-.008em;}
+
+/* Outcome line: one disclosure that names the settled result. */
+:root:not([data-skin]) :is(.assistant-turn,.msg-row[data-role="assistant"]) .msg-foot-with-outcome{opacity:1;flex-wrap:wrap;}
+:root:not([data-skin]) .msg-foot-with-outcome > :is(.msg-duration-inline,.msg-used-model-inline,.msg-usage-inline){display:none;}
+:root:not([data-skin]) .msg-foot-with-outcome :is(.msg-time,.msg-actions){opacity:0;transition:opacity .15s;}
+:root:not([data-skin]) :is(.assistant-turn,.msg-row[data-role="assistant"]):is(:hover,:focus-within) .msg-foot-with-outcome :is(.msg-time,.msg-actions){opacity:1;}
+@media (hover:none),(max-width:640px){:root:not([data-skin]) .msg-foot-with-outcome :is(.msg-time,.msg-actions){opacity:1;}}
+:root:not([data-skin]) .turn-outcome{display:block;order:-1;flex:0 0 auto;max-width:100%;min-width:0;margin:6px 10px 0 0;font-size:12px;line-height:20px;color:var(--muted);}
+:root:not([data-skin]) .turn-outcome[open]{flex-basis:100%;margin-right:0;}
+:root:not([data-skin]) .turn-outcome > summary{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;width:fit-content;max-width:100%;margin-inline-start:-6px;padding:2px 6px;border-radius:6px;list-style:none;cursor:pointer;}
+:root:not([data-skin]) .turn-outcome > summary::-webkit-details-marker{display:none;}
+:root:not([data-skin]) .turn-outcome > summary:hover{background:var(--hover-bg);color:var(--text);}
+:root:not([data-skin]) .turn-outcome-glyph{display:inline-flex;color:var(--outcome-ok);}
+:root:not([data-skin]) .turn-outcome[data-outcome="failed"] .turn-outcome-glyph{color:var(--error);}
+:root:not([data-skin]) .turn-receipt{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;margin:8px 0 4px;padding:4px 14px;border-inline-start:2px solid var(--border);}
+:root:not([data-skin]) .turn-receipt dt{color:var(--muted);}
+:root:not([data-skin]) .turn-receipt dd{margin:0;color:var(--text);overflow-wrap:anywhere;}
+
+/* Background ledger: the transcript keeps a timestamp marker; details open
+   beside it. The inline wakeup card stays the named-skin presentation. */
+:root:not([data-skin]) .process-wakeup-notice.process-wakeup-notice-card{margin:18px 0 2px var(--msg-rail);max-width:var(--msg-max);padding:0;border:0;background:none;}
+:root:not([data-skin]) .process-wakeup-notice-card > .process-wakeup-card{display:none;}
+:root:not([data-skin]) .process-wakeup-marker{display:flex;align-items:center;gap:12px;width:100%;min-width:0;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;}
+:root:not([data-skin]) .process-wakeup-marker > i{flex:1 1 24px;height:1px;background:var(--border);}
+:root:not([data-skin]) .process-wakeup-marker-label{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:calc(100% - 72px);height:24px;padding:0 10px;border-radius:999px;white-space:nowrap;font-variant-numeric:tabular-nums;}
+:root:not([data-skin]) .process-wakeup-marker-label > span{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+:root:not([data-skin]) .process-wakeup-marker:is(:hover,[aria-expanded="true"]) .process-wakeup-marker-label{background:var(--hover-bg);color:var(--text);}
+:root:not([data-skin]) :is(.process-wakeup-marker,.bg-ledger-title,.app-titlebar-bg-status)[data-tone="ok"] svg{color:var(--outcome-ok);}
+:root:not([data-skin]) :is(.process-wakeup-marker,.bg-ledger-title)[data-tone="fail"] svg{color:var(--error);}
+:root:not([data-skin]) :is(.process-wakeup-marker,.bg-ledger-title)[data-tone="watch"] svg{color:var(--accent-text);}
+@media (pointer:coarse){:root:not([data-skin]) .process-wakeup-marker{min-height:44px;}}
+.bg-ledger-panel{position:fixed;z-index:150;top:calc(var(--app-titlebar-safe-top,0px) + 50px);right:12px;bottom:12px;width:min(360px,calc(100vw - 24px));overflow:auto;overscroll-behavior:contain;padding:0 20px 20px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 40px rgba(20,20,32,.16);font-size:12px;}
+.bg-ledger-panel[hidden]{display:none;}
+@media (min-width:1100px){
+  :root:not([data-skin]) #mainChat:has(> #bgLedgerPanel:not([hidden])){position:relative;padding-inline-end:332px;}
+  :root:not([data-skin]) #mainChat > #bgLedgerPanel{position:absolute;inset:0 0 0 auto;width:320px;border-width:0 0 0 1px;border-radius:0;box-shadow:none;}
+}
+.bg-ledger-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;height:44px;margin:0 -20px 4px;padding:0 8px 0 20px;background:var(--surface);color:var(--muted);font-weight:500;}
+.bg-ledger-kicker{display:inline-flex;align-items:center;gap:8px;}
+.bg-ledger-close{display:inline-grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:none;color:var(--muted);cursor:pointer;}
+.bg-ledger-close:hover{background:var(--hover-bg);color:var(--text);}
+.bg-ledger-title{display:flex;align-items:center;gap:8px;margin:6px 0 14px;font-size:14px;font-weight:550;color:var(--strong,var(--text));outline:none;}
+.bg-ledger-facts{display:grid;grid-template-columns:96px minmax(0,1fr);gap:8px 12px;margin:0 0 6px;}
+.bg-ledger-facts dt{color:var(--muted);}
+.bg-ledger-facts dd{margin:0;min-width:0;overflow-wrap:anywhere;}
+.bg-ledger-facts code,.bg-ledger-pre{font-family:var(--font-mono);}
+.bg-ledger-key{display:block;margin:12px 0 4px;font-size:11px;font-weight:500;color:var(--muted);}
+.bg-ledger-pre{margin:0;padding:9px 11px;max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--code-bg,var(--hover-bg));color:var(--text);font-size:11.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;}
+@media (max-width:640px){
+  .bg-ledger-panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:72vh;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px));border-radius:14px 14px 0 0;border-bottom:0;box-shadow:0 -12px 32px -10px rgba(20,20,30,.24);}
+  .bg-ledger-close{width:44px;height:44px;}
+}
+:root:not([data-skin]) .app-titlebar-bg-status:not([hidden]){position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:calc(var(--app-titlebar-safe-top,0px) + 6px);display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px;border:0;border-radius:7px;background:none;color:var(--muted);font:500 12px/1 var(--font-ui);white-space:nowrap;cursor:pointer;-webkit-app-region:no-drag;}
+:root:not([data-skin]) .app-titlebar-bg-status:is(:hover,[aria-expanded="true"]){background:var(--hover-bg);color:var(--text);}
+:root:not([data-skin]) .app-titlebar-bg-status-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);}
+:root:not([data-skin]) .app-titlebar-bg-status[data-tone="ok"] .app-titlebar-bg-status-dot{background:var(--outcome-ok);}
+:root:not([data-skin]) .app-titlebar-bg-status[data-tone="fail"] .app-titlebar-bg-status-dot{background:var(--error);}
+:root:not([data-skin]) .app-titlebar-bg-status[data-tone="watch"] .app-titlebar-bg-status-dot{background:var(--accent);}
+:root.pwa-standalone:not([data-skin]) .app-titlebar-bg-status:not([hidden]){right:52px;}
+@media (max-width:900px){
+  :root:not([data-skin]) .app-titlebar-bg-status:not([hidden]){position:static;flex:0 0 auto;}
+  :root:not([data-skin]) .app-titlebar:has(.app-titlebar-bg-status:not([hidden])) .app-titlebar-spacer{display:none;}
+}
+@media (max-width:640px){
+  :root:not([data-skin]) .app-titlebar-bg-status:not([hidden]){justify-content:center;width:44px;height:44px;padding:0;}
+  :root:not([data-skin]) .app-titlebar-bg-status-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+  :root:not([data-skin]) .app-titlebar-bg-status-dot{width:8px;height:8px;}
+}
+
+/* Unfolding composer. One line at rest; settings unfold below the message.
+   Grid placement keeps the existing composer DOM, handlers and fit stages. */
+@supports (grid-template-rows:subgrid){
+  :root:not([data-skin]) #composerBox{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:end;column-gap:6px;padding:0 3px 0 4px;border-radius:22px;border-color:var(--border);box-shadow:0 1px 2px rgba(20,20,30,.04);container-type:inline-size;container-name:composer-footer;transition:border-radius .2s cubic-bezier(.22,1,.36,1),box-shadow .2s,border-color .2s;}
+  :root:not([data-skin]) #composerBox:focus-within{border-color:var(--border);box-shadow:0 1px 2px rgba(20,20,30,.04);}
+  :root:not([data-skin]) #composerBox[data-unfolded]{border-radius:18px;border-color:var(--border2);box-shadow:0 1px 2px rgba(20,20,30,.04),0 10px 24px -12px rgba(20,20,30,.16);}
+  :root:not([data-skin]) #composerBox > *{grid-column:1 / -1;}
+  :root:not([data-skin]) #composerBox > .attach-tray{grid-row:1;padding:10px 8px 0 42px;}
+  :root:not([data-skin]) #composerBox > .mic-status{grid-row:2;padding-left:42px;}
+  :root:not([data-skin]) #composerBox > .voice-mode-bar{grid-row:3;padding-left:42px;}
+  :root:not([data-skin]) #composerBox > #btnComposerPlus{grid-row:4;grid-column:1;display:grid;place-items:center;width:36px;height:36px;margin:3px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer;transition:background-color .15s,color .15s,transform .2s;}
+  :root:not([data-skin]) #btnComposerPlus:hover{background:var(--hover-bg);color:var(--text);}
+  :root:not([data-skin]) #btnComposerPlus[aria-expanded="true"]{background:var(--hover-bg);color:var(--text);transform:rotate(45deg);}
+  :root:not([data-skin]) #composerBox > textarea#msg{grid-row:4;grid-column:2;min-height:36px;max-height:min(40vh,300px);margin:3px 0;padding:7.5px 2px;font:400 14px/21px var(--font-conversation);letter-spacing:-.008em;font-feature-settings:"cv11";}
+  :root:not([data-skin]) #composerBox > #composerLineEnd{grid-row:4;grid-column:3;display:flex;align-items:center;gap:2px;height:42px;}
+  :root:not([data-skin]) .composer-rest-model{max-width:180px;padding:0 6px;overflow:hidden;font-size:12px;color:var(--muted);white-space:nowrap;text-overflow:ellipsis;}
+  :root:not([data-skin]) .composer-rest-model:empty,:root:not([data-skin]) #composerBox[data-unfolded] .composer-rest-model{display:none;}
+  @media (max-width:600px){:root:not([data-skin]) .composer-rest-model{display:none;}}
+  :root:not([data-skin]) #btnComposerLineMic{display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;}
+  :root:not([data-skin]) #btnComposerLineMic[hidden]{display:none;}
+  :root:not([data-skin]) #btnComposerLineMic:hover{background:var(--hover-bg);color:var(--text);}
+  :root:not([data-skin]) #btnComposerLineMic.recording{background:color-mix(in srgb,var(--error) 12%,transparent);color:var(--error);}
+  :root:not([data-skin]) #composerBox > .composer-footer{display:contents;}
+  :root:not([data-skin]) #composerBox .composer-footer > .composer-left{grid-row:5;grid-column:1 / 4;gap:4px;padding:2px 0 10px 40px;transition:opacity .15s .06s;}
+  :root:not([data-skin]) #composerBox .composer-footer > .composer-right{grid-row:4 / span 2;grid-column:4;display:grid;grid-template-rows:subgrid;grid-template-columns:auto auto auto;align-items:center;justify-items:end;gap:0;}
+  :root:not([data-skin]) #composerBox .composer-right > #btnSend{grid-row:1;grid-column:1 / -1;align-self:end;}
+  :root:not([data-skin]) #composerBox .composer-right > :not(#btnSend){grid-row:2;align-self:start;margin-bottom:8px;}
+  :root:not([data-skin]) #composerBox > .composer-chat-read-only{grid-row:6;}
+  :root:not([data-skin]) #composerBox > .upload-bar-wrap{grid-row:7;margin:0 -3px 0 -4px;border-radius:0 0 18px 18px;}
+  :root:not([data-skin]) #composerBox > .drop-hint{border-radius:inherit;}
+  /* Folded: the settings row collapses but stays laid out, so the footer fit
+     pass can still measure it and nothing in it is reachable by Tab. */
+  :root:not([data-skin]) #composerBox:not([data-unfolded]) .composer-footer > .composer-left,
+  :root:not([data-skin]) #composerBox:not([data-unfolded]) .composer-right > :not(#btnSend){visibility:hidden;max-height:0;margin-block:0;padding-block:0;overflow:hidden;opacity:0;transition:none;}
+  /* Tools live in the + menu and the line mic; the original buttons remain
+     the handlers those delegate to. */
+  :root:not([data-skin]) #composerBox .composer-left > :is(#btnAttach,#btnSavedPrompts,#btnMic,#btnVoiceMode,.composer-divider){display:none!important;}
+  :root:not([data-skin]) #composerBox :is(.composer-profile-chevron,.composer-model-chevron,.composer-reasoning-chevron,.composer-toolsets-chevron,.composer-workspace-chevron){display:none;}
+  :root:not([data-skin]) #composerBox #btnSend{width:32px;height:32px;margin:5px 0;box-shadow:none;}
+  :root:not([data-skin]) #composerBox #btnSend:enabled:not(.stop):not(.interrupt):not(.steer){background:var(--strong);color:var(--bg);}
+  :root:not([data-skin]) #composerBox #btnSend:disabled{background:var(--hover-bg);color:var(--muted);opacity:1;}
+  :root:not([data-skin]) #composerBox #btnSend:is(:hover,:active){transform:none;box-shadow:none;}
+  /* The saved-prompts popup opens from the + menu at every footer stage. */
+  :root:not([data-skin]) #composerBox .saved-prompts-popup[style*="flex"]{display:flex!important;}
+  @media (hover:hover) and (pointer:fine){
+    :root:not([data-skin]) #composerBox .composer-left :is(.composer-profile-chip,.composer-model-chip,.composer-reasoning-chip,.composer-toolsets-chip,.provider-quota-chip,.composer-workspace-group){height:26px;min-height:26px;border:0;border-radius:999px;background:var(--hover-bg);color:var(--muted);font-size:12px;font-weight:500;}
+    :root:not([data-skin]) #composerBox .composer-left :is(.composer-profile-chip,.composer-model-chip,.composer-reasoning-chip,.composer-toolsets-chip,.provider-quota-chip){gap:5px;padding:0 9px;}
+    :root:not([data-skin]) #composerBox .composer-left .composer-workspace-group :is(button){height:26px;padding:0 6px;border:0;background:none;color:inherit;}
+    :root:not([data-skin]) #composerBox .composer-left .profile-chip{color:var(--muted)!important;}
+    :root:not([data-skin]) #composerBox .composer-left :is(.composer-profile-chip,.composer-model-chip,.composer-reasoning-chip,.composer-toolsets-chip,.provider-quota-chip,.composer-workspace-group):hover{color:var(--text);background:color-mix(in srgb,var(--text) 10%,transparent);}
+  }
+  @media (pointer:coarse){
+    :root:not([data-skin]) #composerBox > #btnComposerPlus{width:44px;height:44px;}
+    :root:not([data-skin]) #composerBox > textarea#msg{margin:4px 0;}
+    :root:not([data-skin]) #btnComposerLineMic{width:44px;height:44px;}
+    :root:not([data-skin]) #composerBox > #composerLineEnd{height:52px;}
+    :root:not([data-skin]) #composerBox #btnSend{width:44px;height:44px;margin:4px 0;}
+    :root:not([data-skin]) #composerBox .composer-footer > .composer-left{padding-left:48px;}
+  }
+  :root:not([data-skin]) .composer-plus-menu:not([hidden]){position:absolute;left:4px;bottom:calc(100% + 6px);z-index:200;display:flex;flex-direction:column;min-width:220px;max-width:min(320px,calc(100vw - 24px));padding:5px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 32px -8px rgba(20,20,30,.22),0 2px 6px rgba(20,20,30,.06);}
+  :root:not([data-skin]) .composer-plus-item{display:flex;align-items:center;gap:9px;width:100%;min-height:32px;padding:6px 8px;border:0;border-radius:6px;background:none;color:var(--text);font:inherit;font-size:13px;text-align:start;cursor:pointer;}
+  :root:not([data-skin]) .composer-plus-item:is(:hover,:focus){background:var(--hover-bg);}
+  /* The row highlight is the menu's focus indicator (same idiom as the model picker). */
+  :root:not([data-skin]) .composer-plus-item:focus-visible{outline:none;box-shadow:inset 0 0 0 1px var(--border2);}
+  :root:not([data-skin]) .composer-plus-item svg{flex:none;color:var(--muted);}
+  :root:not([data-skin]) .composer-plus-hint{margin-inline-start:auto;padding-inline-start:12px;color:var(--muted);font:12px var(--font-mono);}
+  :root:not([data-skin]) .composer-plus-sep{height:1px;margin:4px 2px;background:var(--border);}
+  @media (pointer:coarse){:root:not([data-skin]) .composer-plus-item{min-height:44px;}}
+}
+@media (prefers-reduced-motion:reduce){
+  :root:not([data-skin]) :is(#composerBox,#btnComposerPlus,#composerBox .composer-left,.turn-outcome-glyph){transition:none!important;}
+}
